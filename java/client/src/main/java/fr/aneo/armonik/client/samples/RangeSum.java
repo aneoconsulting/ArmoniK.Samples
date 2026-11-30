@@ -35,7 +35,6 @@ public class RangeSum {
 
     var config = ArmoniKConfig.builder()
                               .endpoint(endpoint)
-                              .withoutSslValidation()
                               .build();
 
     var result = new AtomicReference<String>();

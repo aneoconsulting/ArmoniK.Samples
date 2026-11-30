@@ -24,7 +24,6 @@ public class DynamicLibrary {
   public static void main(String[] args) {
     var config = ArmoniKConfig.builder()
                               .endpoint("http://localhost:5001")
-                              .withoutSslValidation()
                               .build();
 
     try (var client = new ArmoniKClient(config)) {

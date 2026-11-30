@@ -28,7 +28,6 @@ public class TaskDependencies {
   public static void main(String[] args) {
     var config = ArmoniKConfig.builder()
                               .endpoint("http://localhost:5001")
-                              .withoutSslValidation()
                               .build();
 
     String partition = System.getProperty("fr.aneo.armonik.client.samples.partition", "sum");
