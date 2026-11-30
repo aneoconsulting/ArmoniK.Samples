@@ -323,7 +323,6 @@ The entry point for interacting with the ArmoniK cluster:
 ```java
 var config = ArmoniKConfig.builder()
                           .endpoint("http://localhost:5001")
-                          .withoutSslValidation()
                           .build();
 
 try (var client = new ArmoniKClient(config)) {
