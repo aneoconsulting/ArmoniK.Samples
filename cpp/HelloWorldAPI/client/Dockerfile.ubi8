@@ -1,4 +1,4 @@
-FROM registry.access.redhat.com/ubi8/ubi:8.10-1796048517 AS builder
+FROM registry.access.redhat.com/ubi8/ubi:8.10-1796232539 AS builder
 
 ARG PARALLEL_JOBS=4
 
@@ -54,7 +54,7 @@ WORKDIR /tmp
 RUN cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_INSTALL_PREFIX="/client/install" /client/
 RUN make -j ${PARALLEL_JOBS} install
 
-FROM registry.access.redhat.com/ubi8/ubi-minimal:8.10-1795998166 AS runner
+FROM registry.access.redhat.com/ubi8/ubi-minimal:8.10-1796230907 AS runner
 
 # Runtime only: re2 comes from EPEL, gRPC and libarmonik from the packages checked in the builder stage
 COPY --from=builder /pkgs/runtime/ /tmp/pkgs/

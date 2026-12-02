@@ -1,4 +1,4 @@
-FROM registry.access.redhat.com/ubi8/ubi:8.10-1796048517 AS builder
+FROM registry.access.redhat.com/ubi8/ubi:8.10-1796232539 AS builder
 
 RUN dnf install -y --nodocs \
     https://dl.fedoraproject.org/pub/epel/epel-release-latest-8.noarch.rpm && \
@@ -62,7 +62,7 @@ RUN mkdir -p build && cd build && cmake .. && make
 # Carries the worker library only: it is copied out of the image, never run as a service.
 # It keeps a shell and the root default so that the library can be copied out with
 # `docker run --entrypoint sh <image> -c "cp /app/<lib>.so /host/"`.
-FROM registry.access.redhat.com/ubi8/ubi-minimal:8.10-1795998166 AS runner
+FROM registry.access.redhat.com/ubi8/ubi-minimal:8.10-1796230907 AS runner
 
 WORKDIR /app
 COPY --from=builder /app/build/libArmoniK.Samples.Cpp.Hello.SDK.Worker.so ./

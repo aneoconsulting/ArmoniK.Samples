@@ -1,4 +1,4 @@
-FROM registry.access.redhat.com/ubi8/ubi:8.10-1796048517 AS builder
+FROM registry.access.redhat.com/ubi8/ubi:8.10-1796232539 AS builder
 
 RUN dnf install -y --nodocs \
     https://dl.fedoraproject.org/pub/epel/epel-release-latest-8.noarch.rpm && \
@@ -59,7 +59,7 @@ COPY HelloServiceHandler.h ./
 COPY main.cpp ./
 RUN mkdir -p build && cd build && cmake .. && make -j
 
-FROM registry.access.redhat.com/ubi8/ubi-minimal:8.10-1795998166 AS runner
+FROM registry.access.redhat.com/ubi8/ubi-minimal:8.10-1796230907 AS runner
 
 # Runtime only: re2 comes from EPEL, gRPC and libarmonik from the packages checked in the builder stage
 COPY --from=builder /pkgs/runtime/ /tmp/pkgs/
