@@ -1,14 +1,18 @@
 name: Sonar Analysis
 
+# `pull_request`, not `pull_request_target`: the analysis must run on the pull
+# request's code, which `pull_request_target` would run with the secrets.
 on:
-  pull_request_target:
-    types:
-      - opened
-      - edited
-      - synchronize
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   sonarCloud:
+    # A pull request from a fork gets no secrets, so the analysis cannot authenticate.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-latest
     steps:
       - name: Set up JDK

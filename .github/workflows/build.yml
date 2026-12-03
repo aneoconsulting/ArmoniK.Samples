@@ -2,9 +2,13 @@ name: DeployTest
 
 on:
   push:
+  # Branches of this repository are already tested on push: on pull requests,
+  # only those from forks run (see the `if:` of the jobs without `needs`).
+  pull_request:
 
 jobs:
   formatCsharp:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -64,12 +68,13 @@ jobs:
         path: ./patch-csharp.diff
         
   buildProjects:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       with:
-        ref: ${{ github.head_ref }}
+        ref: ${{ github.ref }}
 
     - name: Install .NET Core
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
@@ -81,6 +86,7 @@ jobs:
         dotnet build AllSamples.sln
 
   buildCppWindowsClient:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     name: Build C++ StaticWorker client (Windows MSVC)
     runs-on: windows-latest
     timeout-minutes: 60
@@ -132,6 +138,7 @@ jobs:
         Get-ChildItem $dist | Format-Table Name, Length
 
   setupDemoNames:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     outputs:
       csharp-demo-names: ${{ steps.set-csharp-demos.outputs.csharp-demo-names }}
@@ -342,7 +349,7 @@ jobs:
   # Summary of every image scan, CSV of every vulnerability and one code scanning upload
   trivyReport:
     runs-on: ubuntu-latest
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) }}
     needs:
       - buildCSharpImages
       - buildCppImages
@@ -373,7 +380,9 @@ jobs:
           name: trivy-reports
           path: trivy/out/vulnerabilities.csv
 
+      # Needs security-events: write, which a pull request from a fork does not get.
       - name: Upload to code scanning
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy/out/images.sarif
@@ -490,7 +499,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.head_ref }}
+          ref: ${{ github.ref }}
 
       - name: Install Dependencies
         uses: aneoconsulting/ArmoniK.Action.Deploy/dependencies@923fcbd791220589afb89b3f0f5b5935eab39c63 # main
@@ -864,6 +873,7 @@ jobs:
             --Partition $PARTITION_NAME
 
   QuantLibSamples:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
