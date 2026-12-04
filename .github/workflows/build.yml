@@ -2,6 +2,17 @@ name: DeployTest
 
 on:
   push:
+    branches:
+      - main
+  pull_request:
+
+# A pull request is checked out from its head repository, which is a fork's
+# for a pull request from a fork. The commit, not the branch: a branch name
+# resolves when each checkout runs, so jobs could test different commits if
+# the branch moves during the run.
+env:
+  REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+  REFERENCE: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   formatCsharp:
@@ -17,7 +28,8 @@ jobs:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       with:
-        ref: ${{ github.ref }}
+        repository: ${{ env.REPOSITORY }}
+        ref: ${{ env.REFERENCE }}
         fetch-depth: 0
         submodules: true
 
@@ -69,7 +81,8 @@ jobs:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       with:
-        ref: ${{ github.head_ref }}
+        repository: ${{ env.REPOSITORY }}
+        ref: ${{ env.REFERENCE }}
 
     - name: Install .NET Core
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
@@ -88,7 +101,8 @@ jobs:
     - name: Checkout
       uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
       with:
-        ref: ${{ github.ref }}
+        repository: ${{ env.REPOSITORY }}
+        ref: ${{ env.REFERENCE }}
 
     - name: Read SDK version
       id: sdk
@@ -190,6 +204,9 @@ jobs:
         role: [Client, Worker]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ env.REPOSITORY }}
+          ref: ${{ env.REFERENCE }}
 
       - name: Build Docker image
         run: |
@@ -258,6 +275,9 @@ jobs:
             distro: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ env.REPOSITORY }}
+          ref: ${{ env.REFERENCE }}
 
       - name: Build Docker image
         run: |
@@ -308,6 +328,9 @@ jobs:
         demodir: ${{ fromJson(needs.setupDemoNames.outputs.java-demo-worker-dirs) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ env.REPOSITORY }}
+          ref: ${{ env.REFERENCE }}
       - name: Setup Java and Maven
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
@@ -353,6 +376,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ env.REPOSITORY }}
+          ref: ${{ env.REFERENCE }}
 
       - name: Download scan reports
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -373,7 +399,9 @@ jobs:
           name: trivy-reports
           path: trivy/out/vulnerabilities.csv
 
+      # Needs security-events: write, which a pull request from a fork does not get.
       - name: Upload to code scanning
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy/out/images.sarif
@@ -395,7 +423,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.ref }}
+          repository: ${{ env.REPOSITORY }}
+          ref: ${{ env.REFERENCE }}
       - name: Install Dependencies
         uses: aneoconsulting/ArmoniK.Action.Deploy/dependencies@923fcbd791220589afb89b3f0f5b5935eab39c63 # main
         with:
@@ -490,7 +519,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.head_ref }}
+          repository: ${{ env.REPOSITORY }}
+          ref: ${{ env.REFERENCE }}
 
       - name: Install Dependencies
         uses: aneoconsulting/ArmoniK.Action.Deploy/dependencies@923fcbd791220589afb89b3f0f5b5935eab39c63 # main
@@ -583,7 +613,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.ref }}
+          repository: ${{ env.REPOSITORY }}
+          ref: ${{ env.REFERENCE }}
       - name: Install Dependencies
         uses: aneoconsulting/ArmoniK.Action.Deploy/dependencies@923fcbd791220589afb89b3f0f5b5935eab39c63 # main
         with:
@@ -689,7 +720,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.ref }}
+          repository: ${{ env.REPOSITORY }}
+          ref: ${{ env.REFERENCE }}
 
       - name: Install Dependencies
         uses: aneoconsulting/ArmoniK.Action.Deploy/dependencies@923fcbd791220589afb89b3f0f5b5935eab39c63 # main
@@ -786,7 +818,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.ref }}
+          repository: ${{ env.REPOSITORY }}
+          ref: ${{ env.REFERENCE }}
       - name: Install Dependencies
         uses: aneoconsulting/ArmoniK.Action.Deploy/dependencies@923fcbd791220589afb89b3f0f5b5935eab39c63 # main
         with:
@@ -869,7 +902,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.ref }}
+          repository: ${{ env.REPOSITORY }}
+          ref: ${{ env.REFERENCE }}
 
       - name: Install Dependencies
         uses: aneoconsulting/ArmoniK.Action.Deploy/dependencies@923fcbd791220589afb89b3f0f5b5935eab39c63 # main
