@@ -1,6 +1,6 @@
 armonik==3.29.4
 cffi==2.1.1
-cryptography==50.0.2
+cryptography==51.0.1
 deprecation==2.1.0
 grpcio==1.85.1
 packaging==26.3
