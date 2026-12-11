@@ -173,7 +173,7 @@ jobs:
       - name: Cpp demos
         id: set-cpp-demos
         run: |
-          CPP_DEMO_DIRS='["HelloWorldAPI","HelloWorldSDK","HelloWorldC","ChainedArithmetic","StaticWorker"]'
+          CPP_DEMO_DIRS='["HelloWorldAPI","HelloWorldSDK","HelloWorldC","ChainedArithmetic","StaticWorker","MultiLibraryWorker"]'
           CPP_DEMO_NAMES=$(echo "${CPP_DEMO_DIRS}" | jq -c 'map(ascii_downcase)')
           echo "cpp-demo-dirs=${CPP_DEMO_DIRS}" >> $GITHUB_OUTPUT
           echo "cpp-demo-names=${CPP_DEMO_NAMES}" >> $GITHUB_OUTPUT
@@ -645,7 +645,7 @@ jobs:
           done
 
       - name: Prepare SDK sample
-        if: ${{ !contains(matrix.demo, 'api') && matrix.demo != 'staticworker' }}
+        if: ${{ !contains(matrix.demo, 'api') && matrix.demo != 'staticworker' && matrix.demo != 'multilibraryworker' }}
         run: |
           case "${{ matrix.demo }}" in
             helloworldc)
@@ -678,9 +678,9 @@ jobs:
           working-directory: ${{ github.workspace }}/infra
           type: localhost
           override-compute: true
-          # helloworldapi and staticworker run their own worker image; the other demos run the SDK's DynamicWorker
-          override-worker-version: ${{ (contains(matrix.demo, 'api') || matrix.demo == 'staticworker') && (matrix.distro && format('ci-{0}', matrix.distro) || 'ci') || format('{0}-ubuntu', env.SDK_VERSION) }}
-          override-worker-image: ${{ (contains(matrix.demo, 'api') || matrix.demo == 'staticworker') && format('armonik_demo_cpp_{0}_worker', matrix.demo) || 'dockerhubaneo/armonik-sdk-cpp-dynamicworker' }}
+          # helloworldapi, staticworker and multilibraryworker run their own worker image; the other demos run the SDK's DynamicWorker
+          override-worker-version: ${{ (contains(matrix.demo, 'api') || matrix.demo == 'staticworker' || matrix.demo == 'multilibraryworker') && (matrix.distro && format('ci-{0}', matrix.distro) || 'ci') || format('{0}-ubuntu', env.SDK_VERSION) }}
+          override-worker-image: ${{ (contains(matrix.demo, 'api') || matrix.demo == 'staticworker' || matrix.demo == 'multilibraryworker') && format('armonik_demo_cpp_{0}_worker', matrix.demo) || 'dockerhubaneo/armonik-sdk-cpp-dynamicworker' }}
           override-worker-partition: ${{ matrix.demo }}
           log-suffix: ${{ matrix.distro && format('{0}-{1}', matrix.demo, matrix.distro) || matrix.demo }}
 
