@@ -6,29 +6,32 @@ The default configuration calls the `multiply` function of the `ChainedArithmeti
 
 ## Prerequisites
 
-An ArmoniK cluster with a partition running the dynamic C++ worker:
+An ArmoniK cluster deployed with the Helm charts of [ArmoniK.Infra](https://github.com/aneoconsulting/ArmoniK.Infra/tree/main/charts), and a partition that runs the dynamic C++ worker:
 
-1. Add a `cppdynamic` partition to your infrastructure:
+1. Write the partition in a values file, `cppdynamic.yaml`:
 
-    ```diff
-    +cppdynamic = {
-    +  replicas = 0
-    +  polling_agent = { ... }
-    +  worker = [
-    +    {
-    +      image = "dockerhubaneo/armonik-sdk-cpp-dynamicworker"
-    +      tag   = "0.5.2"
-    +      limits   = { ... }
-    +      requests = { ... }
-    +    }
-    +  ]
-    +  hpa = { ... }
-    +}
+    ```yaml
+    partitions:
+      cppdynamic:
+        worker:
+          image:
+            repository: dockerhubaneo/armonik-sdk-cpp-dynamicworker
+            tag: "0.5.11-ubuntu"
     ```
 
-2. Redeploy ArmoniK to include the new partition.
+2. Install the partition as its own release of the `armonik-compute-plane` chart, in the namespace of your ArmoniK release:
 
-3. Build the C++ worker shared library you want to call. The default configuration points to `libArmoniK.Samples.Cpp.ChainedArithmetic.Worker.so` from the `cpp/ChainedArithmetic` sample. Copy it to ArmoniK's shared data folder before running this client.
+    ```bash
+    REPO=oci://registry-1.docker.io/dockerhubaneo
+    VERSION=X.Y.Z   # the chart version of your ArmoniK release
+    helm install cppdynamic $REPO/armonik-compute-plane --version $VERSION -n armonik \
+      --set conf.source=armonik \
+      -f cppdynamic.yaml
+    ```
+
+    See [Adding a partition for a sample with Helm](../../../helm-partitions.md) for the options of this command.
+
+3. Build the C++ worker shared library you want to call. The default configuration points to `libArmoniK.Samples.Cpp.ChainedArithmetic.Worker.so` from the `cpp/ChainedArithmetic` sample. The client uploads it as a blob, so it only needs to be on the client machine.
 
 ## Building and running the example
 

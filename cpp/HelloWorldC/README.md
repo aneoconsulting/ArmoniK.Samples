@@ -12,28 +12,41 @@ The example supports three behaviors selected via a command-line flag:
 
 ## Prerequisites
 
-An ArmoniK cluster with a partition running the dynamic C++ worker provided by the SDK.
-If you already deployed ArmoniK and wish to add such a partition, follow these steps:
+An ArmoniK cluster deployed with the Helm charts of [ArmoniK.Infra](https://github.com/aneoconsulting/ArmoniK.Infra/tree/main/charts), and a partition that runs the dynamic C++ worker provided by the SDK. The worker loads the library from `/data`, which the Helm charts do not mount: the partition mounts a directory of the node there. To add the partition to an existing deployment:
 
-1. Add a `cppdynamic` partition to your infrastructure.
+1. Write the partition in a values file, `cppdynamic.yaml`. Set `path` to the directory of the node that will hold the worker library:
 
-    ```diff
-    +cppdynamic = {
-    +  replicas = 0
-    +  polling_agent = { ... }
-    +  worker = [
-    +    {
-    +      image = "dockerhubaneo/armonik-sdk-cpp-dynamicworker"
-    +      tag   = "0.5.0"
-    +      limits   = { ... }
-    +      requests = { ... }
-    +    }
-    +  ]
-    +  hpa = { ... }
-    +}
+    ```yaml
+    partitions:
+      cppdynamic:
+        worker:
+          image:
+            repository: dockerhubaneo/armonik-sdk-cpp-dynamicworker
+            tag: "0.5.11-ubuntu"
+          extraVolumeMounts:
+            - name: libraries
+              mountPath: /data
+              readOnly: true
+        extraVolumes:
+          - name: libraries
+            hostPath:
+              path: /path/to/armonik/data
+              type: Directory
     ```
 
-2. Redeploy ArmoniK to include the new partition.
+    A `hostPath` volume suits a single-node cluster. See [Giving the worker files from the node](../../helm-partitions.md#giving-the-worker-files-from-the-node) for other clusters.
+
+2. Install the partition as its own release of the `armonik-compute-plane` chart, in the namespace of your ArmoniK release:
+
+    ```bash
+    REPO=oci://registry-1.docker.io/dockerhubaneo
+    VERSION=X.Y.Z   # the chart version of your ArmoniK release
+    helm install cppdynamic $REPO/armonik-compute-plane --version $VERSION -n armonik \
+      --set conf.source=armonik \
+      -f cppdynamic.yaml
+    ```
+
+    See [Adding a partition for a sample with Helm](../../helm-partitions.md) for the options of this command.
 
 ## Building and running the example
 
@@ -44,7 +57,7 @@ If you already deployed ArmoniK and wish to add such a partition, follow these s
    - [ArmoniK.Api](https://github.com/aneoconsulting/ArmoniK.Api/releases/tag/3.28.3)
    - [ArmoniK.Extensions.Cpp](https://github.com/aneoconsulting/ArmoniK.Extensions.Cpp/releases)
 
-2. Compile the worker shared library and copy it to ArmoniK's shared data folder.
+2. Compile the worker shared library and copy it to the directory mounted at `/data` in the workers.
 
    The worker only needs `gcc` — no C++ compiler is required.
 
@@ -54,7 +67,7 @@ If you already deployed ArmoniK and wish to add such a partition, follow these s
    cmake --build ./build
    ```
 
-   This produces `libArmoniK.Samples.C.Hello.Worker.so`. Copy it to ArmoniK's shared data folder — for a localhost deployment the default is `infrastructure/quick-deploy/localhost/data/`.
+   This produces `libArmoniK.Samples.C.Hello.Worker.so`. Copy it to the node directory mounted at `/data` in the partition (`/path/to/armonik/data` above). The file must be readable by all users.
 
 3. Compile the client.
 
@@ -97,7 +110,7 @@ make build_client
 make all
 ```
 
-Copy the worker library to ArmoniK's shared data folder before starting the client:
+Copy the worker library to the node directory mounted at `/data` in the partition before starting the client:
 
 ```bash
 docker run --rm \

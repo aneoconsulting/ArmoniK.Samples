@@ -4,27 +4,13 @@
 
 ### Prerequisites
 
-- Familiarity with Terraform, Kubernetes, and Docker.
+- Familiarity with Helm, Kubernetes, and Docker.
 - CMake installed on WSL2.
 - ArmoniK prerequisites, including Docker.
 
-Clone the ArmoniK repo on WSL2 if you haven't already, and follow the [local installation guide](https://aneoconsulting.github.io/ArmoniK/installation) to install all necessary prerequisites using the provided script:
-
-```bash
-git clone https://github.com/aneoconsulting/ArmoniK.git
-```
-
-
-
 ### Starting up ArmoniK
 
-Once you've cloned the ArmoniK repo and completed the installation steps, start ArmoniK by running:
-
-```bash
-make deploy
-```
-
-It's that simple.
+Deploy ArmoniK on your Kubernetes cluster with the Helm charts of ArmoniK.Infra, as described in the [ArmoniK Helm charts user guide](https://github.com/aneoconsulting/ArmoniK.Infra/blob/main/charts/user-guide.md).
 
 ### Building your application
 
@@ -77,72 +63,48 @@ You can modify the image names in the `Makefile` or pass them as parameters. By 
 
 ### Running your application on ArmoniK
 
-Now, going back to our ArmoniK infrastructure add the C++ worker image, either by:
+Now add a partition that runs the C++ worker image to your ArmoniK deployment. These steps assume ArmoniK is deployed with the Helm charts of [ArmoniK.Infra](https://github.com/aneoconsulting/ArmoniK.Infra/tree/main/charts):
 
-  - Replacing the default partition image with the C++ dynamic worker image.
-  This is done by modifying the default partition `parameters.tfvars`. For example, using the dynamic worker image provided by the ArmoniK Team:
-    ```diff
-    default = {
-      # number of replicas for each deployment of compute plane
-      replicas = 0
-      # ArmoniK polling agent
-      polling_agent = {...
-      }
-      # ArmoniK workers
-      worker = [
-        {
-    -     image = "dockerhubaneo/armonik_worker_dll"
-    +     image = "armonik-cpp-hello-worker"
-    +     tag = "0.1.0-api"
-          limits = {...}
-          requests = {...}
-        }
-      ]
-      hpa = {...
-      }
-    }
+1. Make the worker image available to your cluster.
+
+2. Write the partition in a values file, `hellocpp.yaml`:
+
+    ```yaml
+    partitions:
+      hellocpp:
+        worker:
+          image:
+            repository: armonik-cpp-hello-worker
+            tag: "0.1.0-api"
     ```
 
-  or
-  - Creating a new partition for the C++ worker: You will need to edit the `parameters.tfvars` file and add the new partition with the right image name and tag:
+3. Install the partition as its own release of the `armonik-compute-plane` chart, in the namespace of your ArmoniK release:
 
-    ```diff
-    +hellocpp = {
-    +  # number of replicas for each deployment of compute plane
-    +  replicas = 0
-    +  # ArmoniK polling agent
-    +  polling_agent = {...
-    +  }
-    +  # ArmoniK workers
-    +  worker = [
-    +    {
-    +      image = "armonik-cpp-hello-worker"
-    +      tag = "0.1.0-api"
-    +      limits = {...}
-    +      requests = {...}
-    +    }
-    +  ]
-    +  hpa = {...
-    +  }
-    +}
+    ```bash
+    REPO=oci://registry-1.docker.io/dockerhubaneo
+    VERSION=X.Y.Z   # the chart version of your ArmoniK release
+    helm install hellocpp $REPO/armonik-compute-plane --version $VERSION -n armonik \
+      --set conf.source=armonik \
+      -f hellocpp.yaml
     ```
 
-Run the deploy command again to update the image.
+    See [Adding a partition for a sample with Helm](../../helm-partitions.md) for the options of this command.
 
-You can now run your client application to send tasks over to ArmoniK, if you edited the default partition:
-
-```
-docker run --rm armonik-cpp-hello-client:0.1.0-api
-```
-
-If you added a new partition:
+You can now run your client application to send tasks over to ArmoniK:
 
 ```
-docker run --rm -e GrpcClient__Endpoint="http://{armonik-output-ip}:5001" -e PartitionId=hellocpp armonik-cpp-hello-client:0.1.0-api
+docker run --rm -e GrpcClient__Endpoint="http://{control-plane-ip}:5001" -e PartitionId=hellocpp armonik-cpp-hello-client:0.1.0-api
 ```
 
-Replace ```{armonik-output-ip}``` with the ip resulting from our ```make deploy``` command in the ArmoniK repo.
+Replace ```{control-plane-ip}``` with the address of your ArmoniK control plane.
 
+To use the `default` partition instead, which the client targets when `PartitionId` is not set, replace its worker image in the umbrella release:
+
+```bash
+helm upgrade armonik $REPO/armonik --version $VERSION -n armonik --reuse-values \
+  --set compute-plane.partitions.default.worker.image.repository=armonik-cpp-hello-worker \
+  --set compute-plane.partitions.default.worker.image.tag=0.1.0-api
+```
 
 That's it! You can now develop and run C++ applications on ArmoniK.
 
@@ -150,14 +112,9 @@ That's it! You can now develop and run C++ applications on ArmoniK.
 
 ### My worker hasn't updated after I redeployed it with the same tag
 
-If your worker hasn't updated after redeployment with the same tag, use the following command to update the image in your local deployment:
+The partition's pods keep the image they started with, and Kubernetes does not pull an image again for a tag it already has. Give each build a new tag and upgrade the partition to it:
 
 ```
-kubectl set image deployment/compute-plane-default -n armonik worker-0=image-name
+helm upgrade hellocpp $REPO/armonik-compute-plane --version $VERSION -n armonik \
+  --reuse-values --set partitions.hellocpp.worker.image.tag=<new-tag>
 ```
-
-If the issue persists, try changing the image name temporarily before reverting it to the correct name.
-
-### I get an error in Seq that says that my TaskOptions have missing parameters
-
-If you haven't modified this code, the more likely cause of this error is that you haven't updated the image name and tag in ArmoniK. Make sure to **redeploy** after doing so (run ```make deploy```).

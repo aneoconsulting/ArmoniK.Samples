@@ -6,33 +6,30 @@ The worker is compiled as a shared library loaded dynamically by the ArmoniK Dyn
 
 ## Prerequisites
 
-An ArmoniK cluster with a partition for the dynamic C++ worker provided by the SDK.
-If you already deployed ArmoniK and wish to add such a partition, follow these steps:
+An ArmoniK cluster deployed with the Helm charts of [ArmoniK.Infra](https://github.com/aneoconsulting/ArmoniK.Infra/tree/main/charts), and a partition that runs the dynamic C++ worker provided by the SDK. The client uploads the worker library as a blob, so the worker needs no file of its own. To add the partition to an existing deployment:
 
-1. Add a `cppdynamic` partition to your infrastructure.
+1. Write the partition in a values file, `cppdynamic.yaml`:
 
-    ```diff
-    +cppdynamic = {
-    +  # number of replicas for each deployment of compute plane
-    +  replicas = 0
-    +  # ArmoniK polling agent
-    +  polling_agent = {...
-    +  }
-    +  # ArmoniK workers
-    +  worker = [
-    +    {
-    +      image = "dockerhubaneo/armonik-sdk-cpp-dynamicworker"
-    +      tag = "0.5.2"
-    +      limits = {...}
-    +      requests = {...}
-    +    }
-    +  ]
-    +  hpa = {...
-    +  }
-    +}
+    ```yaml
+    partitions:
+      cppdynamic:
+        worker:
+          image:
+            repository: dockerhubaneo/armonik-sdk-cpp-dynamicworker
+            tag: "0.5.11-ubuntu"
     ```
 
-2. Redeploy ArmoniK to include the new partition.
+2. Install the partition as its own release of the `armonik-compute-plane` chart, in the namespace of your ArmoniK release:
+
+    ```bash
+    REPO=oci://registry-1.docker.io/dockerhubaneo
+    VERSION=X.Y.Z   # the chart version of your ArmoniK release
+    helm install cppdynamic $REPO/armonik-compute-plane --version $VERSION -n armonik \
+      --set conf.source=armonik \
+      -f cppdynamic.yaml
+    ```
+
+    See [Adding a partition for a sample with Helm](../../helm-partitions.md) for the options of this command.
 
 ## Building and running the example
 
@@ -53,7 +50,7 @@ You can build either directly on your system or using Docker containers.
    cmake --build ./build
    ```
 
-   This produces `libArmoniK.Samples.Cpp.ChainedArithmetic.Worker.so`. Copy it to ArmoniK's shared data folder — for a localhost deployment the default is `infrastructure/quick-deploy/localhost/data/`.
+   This produces `libArmoniK.Samples.Cpp.ChainedArithmetic.Worker.so`. The client uploads it, so set `Worker__LibraryPath` to its path on the client machine.
 
 3. Compile the client:
 
@@ -90,21 +87,24 @@ make build_client
 make all
 ```
 
-Copy the worker library to ArmoniK's shared data folder before starting the client:
+The client uploads the worker library, so it needs the library file. Copy it out of the worker image into a local `libs` directory:
 
 ```bash
+mkdir -p libs
 docker run --rm \
-  -v /path/to/armonik/data:/host \
+  -v "$PWD/libs:/host" \
   --entrypoint sh armonik-samples-cpp-chained-arithmetic-worker:0.0.0-sdk \
   -c "cp /app/libArmoniK.Samples.Cpp.ChainedArithmetic.Worker.so /host/"
 ```
 
-Run the client:
+Run the client with that directory mounted:
 
 ```bash
 docker run --rm \
+  -v "$PWD/libs:/libs:ro" \
   -e GrpcClient__Endpoint=http://xxx.xxx.xxx:5001 \
   -e PartitionId=cppdynamic \
+  -e Worker__LibraryPath=/libs/libArmoniK.Samples.Cpp.ChainedArithmetic.Worker.so \
   armonik-samples-cpp-chained-arithmetic-client:0.0.0-sdk
 ```
 
