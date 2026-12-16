@@ -25,34 +25,32 @@ The service is an ordinary `ArmoniK::Sdk::Worker::ServiceBase`, as in the dynami
 ## Prerequisites
 
 - ArmoniK.Extensions.Cpp 0.5.8 or later, which provides `ConventionExecutor` and `TaskOptions::SetConvention`.
-- An ArmoniK cluster with a partition that runs this sample's worker image. If you already deployed ArmoniK and wish to add such a partition, follow these steps:
+- An ArmoniK cluster deployed with the Helm charts of [ArmoniK.Infra](https://github.com/aneoconsulting/ArmoniK.Infra/tree/main/charts), and a partition that runs this sample's worker image. To add one to an existing deployment:
 
 1. Build the worker image (see below) and make it available to your cluster.
 
-2. Add a `cppstatic` partition to your infrastructure.
+2. Write the partition in a values file, `cppstatic.yaml`:
 
-    ```diff
-    +cppstatic = {
-    +  # number of replicas for each deployment of compute plane
-    +  replicas = 0
-    +  # ArmoniK polling agent
-    +  polling_agent = {...
-    +  }
-    +  # ArmoniK workers
-    +  worker = [
-    +    {
-    +      image = "armonik-samples-cpp-static-worker-worker"
-    +      tag = "0.0.0-sdk"
-    +      limits = {...}
-    +      requests = {...}
-    +    }
-    +  ]
-    +  hpa = {...
-    +  }
-    +}
+    ```yaml
+    partitions:
+      cppstatic:
+        worker:
+          image:
+            repository: armonik-samples-cpp-static-worker-worker
+            tag: "0.0.0-sdk"
     ```
 
-3. Redeploy ArmoniK to include the new partition.
+3. Install the partition as its own release of the `armonik-compute-plane` chart, in the namespace of your ArmoniK release:
+
+    ```bash
+    REPO=oci://registry-1.docker.io/dockerhubaneo
+    VERSION=X.Y.Z   # the chart version of your ArmoniK release
+    helm install cppstatic $REPO/armonik-compute-plane --version $VERSION -n armonik \
+      --set conf.source=armonik \
+      -f cppstatic.yaml
+    ```
+
+    See [Adding a partition for a sample with Helm](../../helm-partitions.md) for the options of this command.
 
 ## Building and running the example
 

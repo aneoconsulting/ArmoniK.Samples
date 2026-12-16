@@ -251,60 +251,30 @@ $ kubectl create -f https://raw.githubusercontent.com/NVIDIA/k8s-device-plugin/v
     docker build -t pymonik-gpu-worker .
     ```
 
-2. Deploy ArmoniK locally by following the instructions at [ArmoniK Documentation](https://aneoconsulting.github.io/ArmoniK/). Ensure you create a new partition named "gpumonik" with the worker's image. Following this example:
+2. Deploy ArmoniK locally by following the instructions at [ArmoniK Documentation](https://aneoconsulting.github.io/ArmoniK/). Ensure you create a new partition named "gpumonik" with the worker's image. With the Helm charts of [ArmoniK.Infra](https://github.com/aneoconsulting/ArmoniK.Infra/tree/main/charts), write the partition in a values file, `gpumonik.yaml`, following this example:
+
+```yaml
+partitions:
+  gpumonik:
+    worker:
+      image:
+        repository: pymonik-gpu-worker
+        tag: "runtime"
+```
+
+The partition inherits the chart's defaults for the polling agent, resources and autoscaling. With these defaults it has no pod while it has no tasks. Override them under the same key if needed.
+
+Install it as its own release of the `armonik-compute-plane` chart, in the namespace of your ArmoniK release:
 
 ```bash
-gpumonik = {
-    # number of replicas for each deployment of compute plane
-    replicas = 0
-    # ArmoniK polling agent
-    polling_agent = {
-    limits = {
-        cpu    = "2000m"
-        memory = "2048Mi"
-    }
-    requests = {
-        cpu    = "50m"
-        memory = "50Mi"
-    }
-    }
-    # ArmoniK workers
-    worker = [
-    {
-        image = "pymonik-gpu-worker"
-        tag   = "runtime"
-        limits = {
-        cpu    = "1000m"
-        memory = "1024Mi"
-        }
-        requests = {
-        cpu    = "50m"
-        memory = "50Mi"
-        }
-    }
-    ]
-    hpa = {
-    type              = "prometheus"
-    polling_interval  = 15
-    cooldown_period   = 300
-    min_replica_count = 0
-    max_replica_count = 5
-    behavior = {
-        restore_to_original_replica_count = true
-        stabilization_window_seconds      = 300
-        type                              = "Percent"
-        value                             = 100
-        period_seconds                    = 15
-    }
-    triggers = [
-        {
-        type      = "prometheus"
-        threshold = 2
-        },
-    ]
-    }
-},
+REPO=oci://registry-1.docker.io/dockerhubaneo
+VERSION=X.Y.Z   # the chart version of your ArmoniK release
+helm install gpumonik $REPO/armonik-compute-plane --version $VERSION -n armonik \
+  --set conf.source=armonik \
+  -f gpumonik.yaml
 ```
+
+See [Adding a partition for a sample with Helm](../../helm-partitions.md) for the options of this command.
 
 3. Create an environment and add necessary packages:
 ```bash

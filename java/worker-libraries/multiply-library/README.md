@@ -85,74 +85,47 @@ Archive:  target/multiply-library.zip
 
 ## Deploying to ArmoniK
 
-### Step 1: Deploy ArmoniK Locally
+### Step 1: Deploy ArmoniK
 
-Follow the [ArmoniK Local Deployment Guide](https://armonik.readthedocs.io/en/latest/content/getting-started/installation/local.html) to set up a local ArmoniK cluster.
+Deploy ArmoniK with the Helm charts of ArmoniK.Infra, as described in the [ArmoniK Helm charts user guide](https://github.com/aneoconsulting/ArmoniK.Infra/blob/main/charts/user-guide.md).
 
-### Step 2: Create a Partition for the Java Dynamic Worker
+### Step 2: Write the Partition
 
-ArmoniK provides a pre-built Java dynamic worker that can load libraries at runtime. You need to create a partition that uses this worker image.
+ArmoniK uses partitions to group workers with specific configurations. ArmoniK provides a pre-built Java dynamic worker that can load libraries at runtime. You need to create a partition that uses this worker image.
 
-Edit the `partitions.tfvars` file in your ArmoniK deployment directory (typically `infrastructure/quick-deploy/localhost/`):
+Write the partition in a values file, `javadynamic.yaml`:
 
-```hcl
-compute_plane = {
-  # partition for Worker Library sample (uses pre-built image from Docker Hub)
-  javadynamic = {
-    replicas    = 0
-    socket_type = "tcp"
-    polling_agent = {
-      limits   = { cpu = "2000m", memory = "2048Mi" }
-      requests = { cpu = "50m", memory = "50Mi" }
-    }
-    worker = [{
-      image    = "dockerhubaneo/armonik-dynamic-java-worker"
-      tag      = "latest"
-      limits   = { cpu = "1000m", memory = "1024Mi" }
-      requests = { cpu = "50m", memory = "50Mi" }
-    }]
-    hpa = {
-      type              = "prometheus"
-      polling_interval  = 15
-      cooldown_period   = 300
-      min_replica_count = 0
-      max_replica_count = 5
-      behavior = {
-        restore_to_original_replica_count = true
-        stabilization_window_seconds      = 300
-        type                              = "Percent"
-        value                             = 100
-        period_seconds                    = 15
-      }
-      triggers = [
-        { type = "prometheus", threshold = 2 }
-      ]
-    }
-  },
-
-  # existing partitions
-  default = {
-    # ... existing default configuration
-  }
-}
+```yaml
+partitions:
+  javadynamic:
+    socketType: tcp
+    worker:
+      image:
+        repository: dockerhubaneo/armonik-dynamic-java-worker
+        tag: "latest"
 ```
 
-### Step 3: Apply the Partition Configuration
+The partition inherits the chart's defaults for the polling agent, resources and autoscaling. With these defaults it has no pod while it has no tasks. Override them under the same key if needed.
 
-Redeploy ArmoniK to apply the new partition:
+### Step 3: Install the Partition
+
+Install the partition as its own release of the `armonik-compute-plane` chart, in the namespace of your ArmoniK release:
 
 ```bash
-cd infrastructure/quick-deploy/localhost
-make deploy
+REPO=oci://registry-1.docker.io/dockerhubaneo
+VERSION=X.Y.Z   # the chart version of your ArmoniK release
+helm install javadynamic $REPO/armonik-compute-plane --version $VERSION -n armonik \
+  --set conf.source=armonik \
+  -f javadynamic.yaml
 ```
+
+See [Adding a partition for a sample with Helm](../../../helm-partitions.md) for the options of this command, and how to make a locally built image available to the cluster.
 
 ### Step 4: Verify the Partition
 
-Open the ArmoniK Admin GUI in your browser (typically at `http://localhost:5000/admin`) and navigate to the **Partitions** section. You should see your `javadynamic` partition listed with its configuration.
+Open the ArmoniK Admin GUI in your browser and navigate to the **Partitions** section. You should see your `javadynamic` partition listed with its configuration.
 
-You can also check the partition details to verify:
-- The worker image is correctly set to `dockerhubaneo/armonik-dynamic-java-worker:latest`
-- The resource limits and requests are as configured
+You can also check the partition details to verify that the worker image is `dockerhubaneo/armonik-dynamic-java-worker:latest`.
 
 ## Running a Client
 
@@ -167,5 +140,6 @@ See the [Java Client Sample](../../client/README.md) for detailed instructions, 
 
 - [ArmoniK Documentation](https://armonik.readthedocs.io/)
 - [ArmoniK Java SDK](https://github.com/aneoconsulting/ArmoniK.Extensions.Java)
-- [Partition Configuration Guide](https://armonik.readthedocs.io/en/latest/content/user-guide/how-to-configure-partitions.html)
+- [Adding a partition for a sample with Helm](../../../helm-partitions.md)
+- [ArmoniK Helm charts user guide](https://github.com/aneoconsulting/ArmoniK.Infra/blob/main/charts/user-guide.md)
 - [ArmoniK Samples Repository](https://github.com/aneoconsulting/ArmoniK.Samples)

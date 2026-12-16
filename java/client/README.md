@@ -39,155 +39,55 @@ client/
 
 Before running the samples, you need to configure the required partitions in your ArmoniK deployment.
 
-Edit the `partitions.tfvars` file in your ArmoniK deployment directory (typically `infrastructure/quick-deploy/localhost/`):
+Write the partitions in a values file, `java-samples.yaml`:
 
-```hcl
-compute_plane = {
+```yaml
+partitions:
   # partition for HelloWorld sample
-  helloworld = {
-    replicas    = 0
-    socket_type = "tcp"
-    polling_agent = {
-      limits   = { cpu = "2000m", memory = "2048Mi" }
-      requests = { cpu = "50m", memory = "50Mi" }
-    }
-    worker = [{
-      image    = "hello-world-worker"
-      tag      = "latest"
-      limits   = { cpu = "1000m", memory = "1024Mi" }
-      requests = { cpu = "50m", memory = "50Mi" }
-    }]
-    hpa = {
-      type              = "prometheus"
-      polling_interval  = 15
-      cooldown_period   = 300
-      min_replica_count = 0
-      max_replica_count = 5
-      behavior = {
-        restore_to_original_replica_count = true
-        stabilization_window_seconds      = 300
-        type                              = "Percent"
-        value                             = 100
-        period_seconds                    = 15
-      }
-      triggers = [
-        { type = "prometheus", threshold = 2 }
-      ]
-    }
-  },
+  helloworld:
+    socketType: tcp
+    worker:
+      image:
+        repository: hello-world-worker
+        tag: "latest"
   # partition for sum worker
-  sum = {
-    replicas    = 0
-    socket_type = "tcp"
-    polling_agent = {
-      limits   = { cpu = "2000m", memory = "2048Mi" }
-      requests = { cpu = "50m", memory = "50Mi" }
-    }
-    worker = [{
-      image    = "sum-worker"
-      tag      = "latest"
-      limits   = { cpu = "1000m", memory = "1024Mi" }
-      requests = { cpu = "50m", memory = "50Mi" }
-    }]
-    hpa = {
-      type              = "prometheus"
-      polling_interval  = 15
-      cooldown_period   = 300
-      min_replica_count = 0
-      max_replica_count = 5
-      behavior = {
-        restore_to_original_replica_count = true
-        stabilization_window_seconds      = 300
-        type                              = "Percent"
-        value                             = 100
-        period_seconds                    = 15
-      }
-      triggers = [
-        { type = "prometheus", threshold = 2 }
-      ]
-    }
-  },
+  sum:
+    socketType: tcp
+    worker:
+      image:
+        repository: sum-worker
+        tag: "latest"
   # partition for Worker Library sample (uses pre-built image from Docker Hub)
-  javadynamic = {
-    replicas    = 0
-    socket_type = "tcp"
-    polling_agent = {
-      limits   = { cpu = "2000m", memory = "2048Mi" }
-      requests = { cpu = "50m", memory = "50Mi" }
-    }
-    worker = [{
-      image    = "dockerhubaneo/armonik-dynamic-java-worker"
-      tag      = "latest"
-      limits   = { cpu = "1000m", memory = "1024Mi" }
-      requests = { cpu = "50m", memory = "50Mi" }
-    }]
-    hpa = {
-      type              = "prometheus"
-      polling_interval  = 15
-      cooldown_period   = 300
-      min_replica_count = 0
-      max_replica_count = 5
-      behavior = {
-        restore_to_original_replica_count = true
-        stabilization_window_seconds      = 300
-        type                              = "Percent"
-        value                             = 100
-        period_seconds                    = 15
-      }
-      triggers = [
-        { type = "prometheus", threshold = 2 }
-      ]
-    }
-  },
-
+  javadynamic:
+    socketType: tcp
+    worker:
+      image:
+        repository: dockerhubaneo/armonik-dynamic-java-worker
+        tag: "latest"
   # partition for CppDynamicLibrary sample (C++ DynamicWorker from the ArmoniK C++ SDK)
-  cppdynamic = {
-    replicas    = 0
-    socket_type = "tcp"
-    polling_agent = {
-      limits   = { cpu = "2000m", memory = "2048Mi" }
-      requests = { cpu = "50m", memory = "50Mi" }
-    }
-    worker = [{
-      image    = "dockerhubaneo/armonik-sdk-cpp-dynamicworker"
-      tag      = "0.5.2"
-      limits   = { cpu = "1000m", memory = "1024Mi" }
-      requests = { cpu = "50m", memory = "50Mi" }
-    }]
-    hpa = {
-      type              = "prometheus"
-      polling_interval  = 15
-      cooldown_period   = 300
-      min_replica_count = 0
-      max_replica_count = 5
-      behavior = {
-        restore_to_original_replica_count = true
-        stabilization_window_seconds      = 300
-        type                              = "Percent"
-        value                             = 100
-        period_seconds                    = 15
-      }
-      triggers = [
-        { type = "prometheus", threshold = 2 }
-      ]
-    }
-  },
-
-  # existing partitions
-  default = {
-    # ... existing default configuration
-  }
-}
+  cppdynamic:
+    socketType: tcp
+    worker:
+      image:
+        repository: dockerhubaneo/armonik-sdk-cpp-dynamicworker
+        tag: "0.5.11-ubuntu"
 ```
 
-Apply the configuration:
+The partitions inherit the chart's defaults for the polling agent, resources and autoscaling. With these defaults a partition has no pod while it has no tasks.
+
+Install them as one release of the `armonik-compute-plane` chart, in the namespace of your ArmoniK release:
 
 ```bash
-cd infrastructure/quick-deploy/localhost
-make deploy
+REPO=oci://registry-1.docker.io/dockerhubaneo
+VERSION=X.Y.Z   # the chart version of your ArmoniK release
+helm install java-samples $REPO/armonik-compute-plane --version $VERSION -n armonik \
+  --set conf.source=armonik \
+  -f java-samples.yaml
 ```
 
-Verify partitions are created in the ArmoniK Admin GUI at `http://localhost:5000/admin`.
+See [Adding a partition for a sample with Helm](../../helm-partitions.md) for the options of this command.
+
+Verify partitions are created in the **Partitions** section of the ArmoniK Admin GUI.
 
 ## Building the Client
 
@@ -396,7 +296,8 @@ public class SimpleBlobListener implements BlobCompletionListener {
 
 - [ArmoniK Documentation](https://armonik.readthedocs.io/)
 - [ArmoniK Java SDK](https://github.com/aneoconsulting/ArmoniK.Extensions.Java)
-- [Partition Configuration Guide](https://armonik.readthedocs.io/en/latest/content/user-guide/how-to-configure-partitions.html)
+- [Adding a partition for a sample with Helm](../../helm-partitions.md)
+- [ArmoniK Helm charts user guide](https://github.com/aneoconsulting/ArmoniK.Infra/blob/main/charts/user-guide.md)
 - [Hello World Worker Sample](../workers/hello-world-worker/README.md)
 - [Sum Worker Sample](../workers/sum-worker/README.md)
 - [Multiply Library Sample](../worker-libraries/multiply-library/README.md)

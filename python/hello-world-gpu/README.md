@@ -257,64 +257,50 @@ $ kubectl create -f https://raw.githubusercontent.com/NVIDIA/k8s-device-plugin/v
     docker push useraneo/gpu-worker
     ```
 
-2. Deploy ArmoniK locally by following the instructions at [ArmoniK Documentation](https://aneoconsulting.github.io/ArmoniK/). Ensure you create a new partition named "helloworldgpu" with the worker's image, or on aws by following the instructions at [ArmoniK Documentation](https://aneoconsulting.github.io/ArmoniK/installation/aws/aws-all-in-one-deployment). Ensure you create a new partition named "gputest" with the worker's image. Following this example:
+2. Deploy ArmoniK locally by following the instructions at [ArmoniK Documentation](https://aneoconsulting.github.io/ArmoniK/). Ensure you create a new partition named "helloworldgpu" with the worker's image, or on aws by following the instructions at [ArmoniK Documentation](https://aneoconsulting.github.io/ArmoniK/installation/aws/aws-all-in-one-deployment). Ensure you create a new partition named "gputest" with the worker's image. With the Helm charts of [ArmoniK.Infra](https://github.com/aneoconsulting/ArmoniK.Infra/tree/main/charts), write the partition in a values file, `gputest.yaml`, following this example:
+
+```yaml
+# Partition that run the workload on gpu
+partitions:
+  gputest:
+    nodeSelector:
+      service: gpu_workers
+    agent:
+      resources:
+        limits:
+          cpu: "2000m"
+          memory: "2048Mi"
+        requests:
+          cpu: "500m"
+          memory: "256Mi"
+    worker:
+      image:
+        repository: useraneo/gpu-worker
+        tag: "latest"
+      resources:
+        limits:
+          cpu: "4000m"
+          memory: "16384Mi"
+          nvidia.com/gpu: "1"
+        requests:
+          cpu: "2000m"
+          memory: "8192Mi"
+          nvidia.com/gpu: "1"
+    hpa:
+      maxReplicaCount: 100
+```
+
+Install it as its own release of the `armonik-compute-plane` chart, in the namespace of your ArmoniK release:
 
 ```bash
-  # Partition that run the workload on gpu
-  gputest = {
-    node_selector = { service = "gpu_workers" }
-    # number of replicas for each deployment of compute plane
-    replicas = 1
-    # ArmoniK polling agent
-    polling_agent = {
-      limits = {
-        cpu    = "2000m"
-        memory = "2048Mi"
-      }
-      requests = {
-        cpu    = "500m"
-        memory = "256Mi"
-      }
-    }
-    # ArmoniK workers
-    worker = [
-      {
-        image = "useraneo/gpu-worker"
-        tag = "latest"
-        limits = {
-          cpu    = "4000m"
-          memory = "16384Mi"
-          "nvidia.com/gpu" = "1"
-        }
-        requests = {
-          cpu    = "2000m"
-          memory = "8192Mi"
-          "nvidia.com/gpu" = "1"
-        }
-      }
-    ]
-    hpa = {
-      type              = "prometheus"
-      polling_interval  = 15
-      cooldown_period   = 300
-      min_replica_count = 0
-      max_replica_count = 100
-      behavior = {
-        restore_to_original_replica_count = true
-        stabilization_window_seconds      = 300
-        type                              = "Percent"
-        value                             = 100
-        period_seconds                    = 15
-      }
-      triggers = [
-        {
-          type      = "prometheus"
-          threshold = 2
-        },
-      ]
-    }
-  },
+REPO=oci://registry-1.docker.io/dockerhubaneo
+VERSION=X.Y.Z   # the chart version of your ArmoniK release
+helm install gputest $REPO/armonik-compute-plane --version $VERSION -n armonik \
+  --set conf.source=armonik \
+  -f gputest.yaml
 ```
+
+See [Adding a partition for a sample with Helm](../../helm-partitions.md) for the options of this command.
 
 3. Create a virtual environment:
     ```bash
